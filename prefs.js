@@ -804,6 +804,32 @@ export default class GjsOskPreferences extends ExtensionPreferences {
         lightCol.set_sensitive(!settings.get_boolean("system-accent-col"));
         darkCol.set_sensitive(!settings.get_boolean("system-accent-col"));
 
+        const opacityRow = new Adw.ActionRow({
+            title: _('Opacity'),
+            subtitle: _('Overall transparency of the keyboard, keys included')
+        });
+        appearanceGroup.add(opacityRow);
+
+        const opacityScale = new Gtk.Scale({
+            orientation: Gtk.Orientation.HORIZONTAL,
+            adjustment: new Gtk.Adjustment({
+                lower: 10,
+                upper: 100,
+                step_increment: 5,
+                page_increment: 10,
+                value: settings.get_int('keyboard-opacity')
+            }),
+            digits: 0,
+            draw_value: true,
+            value_pos: Gtk.PositionType.LEFT,
+            width_request: 220,
+            valign: Gtk.Align.CENTER
+        });
+        opacityScale.set_format_value_func((_scale, value) => Math.round(value) + "%");
+
+        opacityRow.add_suffix(opacityScale);
+        opacityRow.activatable_widget = opacityScale;
+
         let fontSize = new Adw.ActionRow({
             title: _('Font Size (px)'),
             subtitle: _('Size of the key labels')
@@ -1168,6 +1194,7 @@ export default class GjsOskPreferences extends ExtensionPreferences {
             settings.set_double("background-b-dark", Math.round(colorButton_d.get_rgba().blue * 255));
             settings.set_double("background-a-dark", colorButton_d.get_rgba().alpha);
         })
+        settings.bind("keyboard-opacity", opacityScale.get_adjustment(), "value", 0);
         settings.bind("font-size-px", numChanger_font, "value", 0);
         settings.bind("font-bold", fontBoldEnabled, "active", 0)
         settings.bind("border-spacing-px", numChanger_bord, "value", 0);
@@ -1214,6 +1241,7 @@ export default class GjsOskPreferences extends ExtensionPreferences {
             settings.set_double("background-g-dark", Math.round(colorButton_d.get_rgba().green * 255));
             settings.set_double("background-b-dark", Math.round(colorButton_d.get_rgba().blue * 255));
             settings.set_double("background-a-dark", colorButton_d.get_rgba().alpha);
+            settings.set_int("keyboard-opacity", Math.round(opacityScale.get_value()));
             settings.set_int("font-size-px", numChanger_font.value);
             settings.set_boolean("font-bold", fontBoldEnabled.active)
             settings.set_int("border-spacing-px", numChanger_bord.value);

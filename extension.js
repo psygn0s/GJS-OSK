@@ -84,6 +84,18 @@ let layouts;
 let currentMonitorId = 0;
 let extract_dir = GLib.get_user_cache_dir() + "/gjs-osk";
 
+// Fully-shown opacity of the keyboard as a Clutter value (0-255), from the
+// "keyboard-opacity" percent setting. Kept at module level on purpose: methods of
+// Keyboard are wrapped as async by withErrorHandler and would return a Promise.
+function getKeyboardOpacity(settings) {
+    let percent = 100;
+    // has_key guard: reading a missing key would abort gnome-shell if the schema
+    // has not been recompiled yet after updating the extension files
+    if (settings.settings_schema.has_key("keyboard-opacity"))
+        percent = settings.get_int("keyboard-opacity");
+    return Math.round(255 * Math.min(Math.max(percent, 10), 100) / 100);
+}
+
 function isEventInActor(actor, event) {
     if (actor === null || !actor.visible || !actor.mapped)
         return false;
@@ -518,7 +530,13 @@ export default class GjsOskExtension extends Extension {
         if (this.openBit.get_boolean('keyboard-visible') && this.Keyboard) {
             this._openKeyboard(true);
         }
-        let settingsChanged = () => {
+        let settingsChanged = (_settings, key) => {
+            // Opacity is cheap to apply: update the open keyboard in place instead of
+            // rebuilding it on every tick of the slider
+            if (key === "keyboard-opacity") {
+                this.Keyboard?.applyOpacity();
+                return;
+            }
             if (this.darkSchemeSettings.get_string("color-scheme") == "prefer-dark")
                 this.settings.scheme = "-dark"
             else
@@ -959,9 +977,10 @@ class Keyboard extends Dialog {
             if (this._dragging)
                 return Clutter.EVENT_PROPAGATE;
             this._dragging = true;
-            this.box.set_opacity(255);
+            let fullOpacity = getKeyboardOpacity(this.settings);
+            this.box.set_opacity(fullOpacity);
             this.box.ease({
-                opacity: 200,
+                opacity: Math.round(fullOpacity * 200 / 255),
                 duration: 100,
                 mode: Clutter.AnimationMode.EASE_OUT_QUAD,
                 onComplete: () => { }
@@ -990,9 +1009,10 @@ class Keyboard extends Dialog {
                     this._grab = null;
                 }
 
-                this.box.set_opacity(200);
+                let fullOpacity = getKeyboardOpacity(this.settings);
+                this.box.set_opacity(Math.round(fullOpacity * 200 / 255));
                 this.box.ease({
-                    opacity: 255,
+                    opacity: fullOpacity,
                     duration: 100,
                     mode: Clutter.AnimationMode.EASE_OUT_QUAD,
                     onComplete: () => { }
@@ -1052,6 +1072,14 @@ class Keyboard extends Dialog {
         this.set_translation(xPos + monitor.x, yPos + monitor.y, 0);
     }
 
+    // Live-apply a changed opacity setting without rebuilding the keyboard
+    applyOpacity() {
+        if (this.opened && !this._dragging && this.state === State.OPENED) {
+            this.box.remove_all_transitions();
+            this.box.set_opacity(getKeyboardOpacity(this.settings));
+        }
+    }
+
     setOpenState(percent) {
         let monitor = Main.layoutManager.monitors[currentMonitorId] ?? Main.layoutManager.primaryMonitor;
         let posX = [this.settings.get_int("snap-spacing-px"), ((monitor.width * .5) - ((this.width * .5))), monitor.width - this.width - this.settings.get_int("snap-spacing-px")][(this.settings.get_int("default-snap") % 3)];
@@ -1059,7 +1087,7 @@ class Keyboard extends Dialog {
         let mX = [-this.box.width, 0, this.box.width][(this.settings.get_int("default-snap") % 3)];
         let mY = [-this.box.height, 0, this.box.height][Math.floor((this.settings.get_int("default-snap") / 3))]
         let [dx, dy] = [posX + mX * ((100 - percent) / 100) + monitor.x, posY + mY * ((100 - percent) / 100) + monitor.y]
-        let op = 255 * (percent / 100);
+        let op = getKeyboardOpacity(this.settings) * (percent / 100);
         this.set_translation(dx, dy, 0)
         this.box.set_opacity(op)
     }
@@ -1135,7 +1163,7 @@ class Keyboard extends Dialog {
                 this.set_translation(posX + mX + monitor.x, posY + mY + monitor.y, 0)
             }
             this.box.ease({
-                opacity: 255,
+                opacity: getKeyboardOpacity(this.settings),
                 duration: instant == null || !instant ? 100 : 0,
                 mode: Clutter.AnimationMode.EASE_OUT_QUAD,
                 onComplete: () => {

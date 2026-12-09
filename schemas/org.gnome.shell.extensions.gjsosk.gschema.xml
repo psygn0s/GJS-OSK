@@ -67,6 +67,12 @@
     <key name="background-a-dark" type="d">
       <default>1</default>
     </key>
+    <key name="keyboard-opacity" type="i">
+      <default>100</default>
+      <summary>Keyboard opacity</summary>
+      <description>Overall opacity of the on-screen keyboard (keys included), in percent. 100 is fully opaque.</description>
+      <range min="10" max="100"/>
+    </key>
     <key name="system-accent-col" type="b">
       <default>false</default>
     </key>
