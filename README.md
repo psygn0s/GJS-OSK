@@ -14,6 +14,9 @@ Update 3: Added "Remember Window Position" switch in GJS-OSK settings.
 <br>
 <br>
 Update 4: Fixed show spell checker / predictive text in drag bar. (Requires ibus-typing-booster)
+<br>
+<br>
+Update 5: Added opacity slider in settings.
 
 
 ## Installation.
